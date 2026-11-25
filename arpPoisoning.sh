@@ -2,7 +2,7 @@
 
 # Message for the usage of the bash file
 usage() {
-    echo "Usage: $0 <interface> [--dry-run]"
+    echo "Usage: $0 <interface> [--dryrun]"
 }
 
 # Checks if needed dependency is installed on device
@@ -17,7 +17,7 @@ checkDependency() {
     return 0
 }
 
-# Show network info only if dry run flag is enabled
+# Show network info only if dry run flag is disabled
 showNetworkInfo() {
     local dryRun="$1"
 
