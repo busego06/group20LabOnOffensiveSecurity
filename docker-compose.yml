@@ -3,6 +3,8 @@ services:
     image: nicolaka/netshoot
     cap_add: [NET_ADMIN, NET_RAW]
     command: sleep infinity
+    volumes:
+      - ./arpPoisoning.sh:/home/arpPoisoning.sh
     networks:
       lab:
         ipv4_address: 10.10.10.10
