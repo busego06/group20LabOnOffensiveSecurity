@@ -1,0 +1,39 @@
+services:
+  attacker:
+    image: nicolaka/netshoot
+    cap_add: [NET_ADMIN, NET_RAW]
+    command: sleep infinity
+    networks:
+      lab:
+        ipv4_address: 10.10.10.10
+
+  victim:
+    image: nicolaka/netshoot
+    command: sleep infinity
+    dns:
+      - 10.10.10.40
+    networks:
+      lab:
+        ipv4_address: 10.10.10.20
+
+  webserver:
+    image: nginx
+    networks:
+      lab:
+        ipv4_address: 10.10.10.30
+
+  dnsserver:
+    image: debian:stable-slim
+    command: >
+      sh -c "apt-get update && apt-get install -y dnsmasq &&
+             dnsmasq -k --no-resolv --address=/web.lab/10.10.10.30"
+    networks:
+      lab:
+        ipv4_address: 10.10.10.40
+
+networks:
+  lab:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.10.0/24
