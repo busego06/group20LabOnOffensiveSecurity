@@ -4,13 +4,14 @@ services:
     cap_add: [NET_ADMIN, NET_RAW]
     command: sleep infinity
     volumes:
-      - ./arpPoisoning.sh:/home/arpPoisoning.sh
+      - ./mitm.sh:/home/mitm.sh
     networks:
       lab:
         ipv4_address: 10.10.10.10
 
   victim:
     image: nicolaka/netshoot
+    cap_add: [NET_ADMIN, NET_RAW]
     command: sleep infinity
     dns:
       - 10.10.10.40
