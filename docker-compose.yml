@@ -5,6 +5,8 @@ services:
     command: sleep infinity
     volumes:
       - ./mitm.sh:/home/mitm.sh
+      - ./arpPoison.py:/home/arpPoison.py
+      - ./dnsSpoof.py:/home/dnsSpoof.py
     networks:
       lab:
         ipv4_address: 10.10.10.10
