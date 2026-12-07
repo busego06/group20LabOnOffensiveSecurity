@@ -56,16 +56,46 @@ validateGeneralFlags() {
                 ;;
             
             --domain)
+                if [ "$#" -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
+                    echo "Error: --domain requires a value"
+                    return 1
+                fi
+
+                if [ -n "$targetDomain" ]; then
+                    echo "Error: Duplicated --domain flag"
+                    return 1
+                fi
+
                 targetDomain="$2"   
                 shift 2             
                 ;;
 
             --spoof-ip)
+                if [ "$#" -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
+                    echo "Error: --spoof-ip requires a value"
+                    return 1
+                fi
+
+                if [ -n "$spoofIP" ]; then
+                    echo "Error: Duplicated --spoof-ip flag"
+                    return 1
+                fi
+
                 spoofIP="$2"
                 shift 2
                 ;;
             
             --interface)
+                if [ "$#" -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
+                    echo "Error: --interface requires a value"
+                    return 1
+                fi
+
+                if [ -n "$interface" ]; then
+                    echo "Error: Duplicated --interface flag"
+                    return 1
+                fi
+
                 interface="$2"
                 shift 2
                 ;;
@@ -316,7 +346,7 @@ main() {
             ;;
 
         dns)
-            # TODO: Add dns parameter validation
+            # No positional arguments to extract in dns
             ;;
 
         ssl)
