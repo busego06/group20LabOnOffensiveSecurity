@@ -5,7 +5,7 @@ usage() {
     echo "Usage: $0 (arp|dns|ssl) [OPTIONS]"
     echo ""
     echo "Module specific usage:"
-    echo "  $0 arp <victim ip> <target ip> [--dryrun]"
+    echo "  $0 arp <victim ip> <corrupt ip> [--dryrun]"
     echo "  $0 dns --domain <X> --spoof-ip <Y> --interface <iface> [--dryrun]"
     echo "  $0 ssl [--dryrun]" # Placeholder for now
     echo ""
@@ -15,7 +15,7 @@ usage() {
     echo ""
     echo "arp options:"
     echo "  <victim ip>    Required victim to poison"
-    echo "  <target ip>    Required target to poison"
+    echo "  <corrupt ip>    Required target to poison"
 }
 
 handleHelp() {
@@ -28,7 +28,7 @@ handleHelp() {
 }
 
 # Validates the usage of arp/dns/ssl in the first argument
-validateModule() {
+validateModuleOption() {
     local module="${1:-}"
 
     case "$module" in
@@ -47,13 +47,12 @@ validateGeneralFlags() {
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --dryrun)
+                if [ "$dryRun" = true ]; then
+                    echo "Error: Duplicated dryrun flag"
+                    return 1
+                fi
                 dryRun=true
                 shift
-                ;;
-
-            --help)
-                usage
-                exit 0
                 ;;
             
             --domain)
@@ -84,35 +83,39 @@ validateGeneralFlags() {
 # Validates the usage of parameters according to which module (arp/dns/ssl) is chosen.
 validateModuleArguments() {
     local module="$1"
-    local value="${2:-}"
 
     case "$module" in
         arp)
-            if [ -z "$value" ] || [[ "$value" == -* ]]; then
+            local targetIP="${2:-}"
+            local taintIP="${3:-}"
+            if [ -z "$targetIP" ] || [[ "$targetIP" == -* ]]; then
                 echo "Error: arp requires a victim ip"
                 return 1
             fi
 
-            # if [ "$#" -lt 4 ]; then
-            #     echo "Error: arp requires a target ip"
-            #     return 1
-            # fi
+            if [ -z "$taintIP" ] || [[ "$taintIP" == -* ]]; then
+                echo "Error: arp requires a corrupt IP"
+                return 1
+            fi
             ;;
 
         dns)
+            local targetDomain="${2:-}"
+            local spoofIP="${3:-}"
+            local interface="${4:-}"
             if [ -z "$targetDomain" ]; then 
-                echo "Error: dns requires --domain"; 
-                return 1; 
+                echo "Error: dns requires --domain"
+                return 1
             fi
 
             if [ -z "$spoofIP" ]; then 
-                echo "Error: dns requires --spoof-ip"; 
-                return 1; 
+                echo "Error: dns requires --spoof-ip"
+                return 1
             fi
 
             if [ -z "$interface" ]; then
-                echo "Error: dns requires --interface";
-                return 1;
+                echo "Error: dns requires --interface"
+                return 1
             fi
             ;;
 
@@ -260,13 +263,23 @@ dnsSpoof() {
 }
 
 main() {
+    # Module variable
     local module=""
-    local value=""
+
+    # ARP poisoning variables
+    local victimIP=""
+    local taintIP=""
+
+    # DNS spoofing variables
     local targetDomain=""
     local spoofIP=""
-    local target=""
     local interface=""
+
+    # SSL stripping variables (TODO)
+
+    # General variables
     local dryRun=false
+
 
     # Check if help was requested
     handleHelp "$@"
@@ -279,23 +292,26 @@ main() {
 
     # Check if any flag is passed before a module
     if [[ "$1" == -* ]]; then
-        echo "Error: Expected a module, received option $1"
-        usage
+        echo "Error: Expected a module, received $1 flag"
         exit 1
     fi
 
     # Extract and validate the module
     module="$1"
-    validateModule "$module" || exit 1
+    validateModuleOption "$module" || exit 1
     shift
 
     # Extract module specific positional arguments
     case "$module" in
         arp)
             if [ "$#" -gt 0 ] && [[ "$1" != -* ]]; then
-                value="$1"
-                target="$2"
-                shift 2
+                victimIP="$1"
+                shift
+            fi
+
+            if [ "$#" -gt 0 ] && [[ "$1" != -* ]]; then
+                taintIP="$1"
+                shift
             fi
             ;;
 
@@ -311,21 +327,18 @@ main() {
     # Validate remaining general flags
     validateGeneralFlags "$@" || exit 1
 
-    validateModuleArguments "$module" "$value" || exit 1
-
     # Display validated configuration
     echo "Selected module: $module"
-    echo "Value: $value"
-    echo "Target domain: $targetDomain"
-    echo "Spoof IP: $spoofIP"
-    echo "Interface: $interface"
     echo "Dry run: $dryRun"
 
-    # Module execution will go here
+    # Module execution
     case "$module" in
         arp)
+            validateModuleArguments "$module" "$victimIP" "$taintIP" || exit 1
+            echo "Victim IP: $victimIP"
+            echo "Corrupted IP: $taintIP"
             if [ "$dryRun" = true ]; then
-                echo "[DRY RUN] Would ARP Poison the given IP"
+                echo "[DRY RUN] Would ARP Poison the given IP as the corrupt IP"
                 return 0
             fi
 
@@ -335,12 +348,16 @@ main() {
             checkDependency python3 || exit 1
 
             while true; do    
-                arpPoison "$value" "$target"
+                arpPoison "$victimIP" "$taintIP"
                 sleep 5
             done
             ;;
 
         dns)
+            validateModuleArguments "$module" "$targetDomain" "$spoofIP" "$interface" || exit 1
+            echo "Target domain: $targetDomain"
+            echo "Spoof IP: $spoofIP"
+            echo "Interface: $interface"
             if [ "$dryRun" = true ]; then
                 echo "[DRY RUN] Would DNS spoof the domain"
                 return 0
