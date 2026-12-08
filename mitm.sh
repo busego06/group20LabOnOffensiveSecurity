@@ -14,8 +14,8 @@ usage() {
     echo "  --dryrun              Enable dry-run mode"
     echo ""
     echo "arp options:"
-    echo "  <victim ip>    Required victim to poison"
-    echo "  <corrupt ip>    Required target to poison"
+    echo "  <victim ip>    IP of the machine whose ARP cache will be poisoned"
+    echo "  <corrupt ip>    IP whose associated MAC will be replaced by yours in the ARP cache"
 }
 
 handleHelp() {
