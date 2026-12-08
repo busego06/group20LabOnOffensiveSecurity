@@ -151,18 +151,6 @@ checkPythonDependency() {
     fi
 }
 
-# Creates a python script with scapy to do the ARP poisoning (HOW IS THIS POSSIBLE WITHIN BASH)
-poisonThroughScapy() {
-    local victimIP="$1"
-    local victimMAC="$2"
-    local localMAC="$3"
-    local target="$4"
-
-    checkPythonDependency || exit 1
-
-    python3 ./arpPoison.py "$victimIP" "$victimMAC" "$localMAC" "$target"
-}
-
 # Does ARP Poisoning :D
 arpPoison() {
     local victimIP="$1"
@@ -184,27 +172,19 @@ arpPoison() {
         echo "Error: Could not retrieve victim MAC address"
         return 1
     fi
-    poisonThroughScapy "$victimIP" "$victimMAC" "$localMAC" "$taintIP"
-}
-
-
-# Surprise surprise: creates python script through scapy to perform the dns spoofing
-dnsSpoofThroughScapy() {
-    local targetDomain="$1"     
-    local spoofIP="$2"          
-    local interface="$3"
 
     checkPythonDependency || exit 1
 
-    python3 ./dnsSpoof.py "$targetDomain" "$spoofIP" "$interface"
+    python3 ./scripts/arpPoison.py "$victimIP" "$victimMAC" "$localMAC" "$taintIP"
 }
 
+# Surprise surprise: creates python script through scapy to perform the dns spoofing
 dnsSpoof() {
     local targetDomain="$1"
     local spoofIP="$2"
     local interface="$3"
     echo "DNS spoofing $targetDomain -> $spoofIP -> $interface"
-    dnsSpoofThroughScapy "$targetDomain" "$spoofIP" "$interface"
+    python3 ./scripts/dnsSpoof.py "$targetDomain" "$spoofIP" "$interface"
 }
 
 main() {
