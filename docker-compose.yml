@@ -5,6 +5,7 @@ services:
     command: sleep infinity
     volumes:
       - ./mitm.sh:/home/mitm.sh
+      - ./scripts:/home/scripts
     networks:
       lab:
         ipv4_address: 10.10.10.10
