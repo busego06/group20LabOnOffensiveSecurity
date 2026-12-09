@@ -4,8 +4,9 @@ services:
     cap_add: [NET_ADMIN, NET_RAW]
     command: sleep infinity
     volumes:
-      - ./mitm.sh:/home/mitm.sh
+      - ./bash:/home/bash
       - ./scripts:/home/scripts
+      - ./attacker_web_page:/srv/http/
     networks:
       lab:
         ipv4_address: 10.10.10.10

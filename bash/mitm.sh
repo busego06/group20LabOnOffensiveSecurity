@@ -205,7 +205,7 @@ arpPoison() {
 
     checkPythonDependency || exit 1
 
-    python3 ./scripts/arpPoison.py "$victimIP" "$victimMAC" "$localMAC" "$taintIP"
+    python3 ../scripts/arpPoison.py "$victimIP" "$victimMAC" "$localMAC" "$taintIP"
 }
 
 # Surprise surprise: creates python script through scapy to perform the dns spoofing
@@ -214,7 +214,7 @@ dnsSpoof() {
     local spoofIP="$2"
     local interface="$3"
     echo "DNS spoofing $targetDomain -> $spoofIP -> $interface"
-    python3 ./scripts/dnsSpoof.py "$targetDomain" "$spoofIP" "$interface"
+    python3 ../scripts/dnsSpoof.py "$targetDomain" "$spoofIP" "$interface"
 }
 
 main() {
