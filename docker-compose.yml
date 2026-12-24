@@ -2,10 +2,12 @@ services:
   attacker:
     image: nicolaka/netshoot
     cap_add: [NET_ADMIN, NET_RAW]
-    command: sleep infinity
+    command: > # Trust the root certificate on the attacker's device.
+      sh -c "cat /tmp/root_certificate.crt | tee -a /etc/ssl/certs/ca-certificates.crt && sleep infinity"
     volumes:
       - ./mitm.sh:/home/mitm.sh
       - ./scripts:/home/scripts
+      - ./https_conf/root_certificate.crt:/tmp/root_certificate.crt
     networks:
       lab:
         ipv4_address: 10.10.10.10
@@ -13,7 +15,10 @@ services:
   victim:
     image: nicolaka/netshoot
     cap_add: [NET_ADMIN, NET_RAW]
-    command: sleep infinity
+    command: > # Trust the root certificate on the victim's device.
+      sh -c "cat /tmp/root_certificate.crt | tee -a /etc/ssl/certs/ca-certificates.crt && sleep infinity"
+    volumes:
+    - ./https_conf/root_certificate.crt:/tmp/root_certificate.crt
     dns:
       - 10.10.10.40
     networks:
@@ -22,6 +27,10 @@ services:
 
   webserver:
     image: nginx
+    volumes:
+    - ./https_conf/default.conf:/etc/nginx/conf.d/default.conf # Configuration for https redirect.
+    - ./https_conf/private_key.pem:/etc/ssl/private/private_key.pem # The private key for the web server.
+    - ./https_conf/root_certificate.crt:/etc/ssl/certs/root_certificate.crt # The root certificate for https.
     networks:
       lab:
         ipv4_address: 10.10.10.30
