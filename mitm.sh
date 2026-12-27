@@ -5,7 +5,7 @@ usage() {
     echo "Usage: $0 (arp|dns|ssl) [OPTIONS]"
     echo ""
     echo "Module specific usage:"
-    echo "  $0 arp <victim ip> <corrupt ip> [--dryrun]"
+    echo "  $0 arp <victim ip> <corrupt ip> --interface <iface> [--dryrun]"
     echo "  $0 dns --domain <X> --spoof-ip <Y> --interface <iface> [--dryrun]"
     echo "  $0 ssl [--dryrun]" # Placeholder for now
     echo ""
@@ -43,7 +43,10 @@ validateModuleOption() {
 }
 
 # Validates general flags such as dryrun and help
-validateGeneralFlags() {
+validateFlags() {
+    local module="$1"
+    shift
+
     while [ "$#" -gt 0 ]; do
         case "$1" in
             --dryrun)
@@ -54,8 +57,34 @@ validateGeneralFlags() {
                 dryRun=true
                 shift
                 ;;
+
+            --interface)
+                if [ "$#" -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
+                    echo "Error: --interface requires a value"
+                    return 1
+                fi
+
+                if [ -n "$interface" ]; then
+                    echo "Error: Duplicated --interface flag"
+                    return 1
+                fi
+
+                interface="$2"
+
+                if ! ip link show dev "$interface" >/dev/null 2>&1; then
+                    echo "Error: Interface $interface does not exist"
+                    return 1
+                fi
+
+                shift 2
+                ;;
             
             --domain)
+                if [ "$module" != "dns" ]; then
+                    echo "Error: --domain is only supported by the dns module"
+                    return 1
+                fi
+
                 if [ "$#" -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
                     echo "Error: --domain requires a value"
                     return 1
@@ -71,6 +100,11 @@ validateGeneralFlags() {
                 ;;
 
             --spoof-ip)
+                if [ "$module" != "dns" ]; then
+                    echo "Error: --spoof-ip is only supported by the dns module"
+                    return 1
+                fi
+
                 if [ "$#" -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
                     echo "Error: --spoof-ip requires a value"
                     return 1
@@ -82,21 +116,6 @@ validateGeneralFlags() {
                 fi
 
                 spoofIP="$2"
-                shift 2
-                ;;
-            
-            --interface)
-                if [ "$#" -lt 2 ] || [[ "$2" == -* ]] || [ -z "$2" ]; then
-                    echo "Error: --interface requires a value"
-                    return 1
-                fi
-
-                if [ -n "$interface" ]; then
-                    echo "Error: Duplicated --interface flag"
-                    return 1
-                fi
-
-                interface="$2"
                 shift 2
                 ;;
 
@@ -125,6 +144,11 @@ validateModuleArguments() {
 
             if [ -z "$taintIP" ] || [[ "$taintIP" == -* ]]; then
                 echo "Error: arp requires a corrupt IP"
+                return 1
+            fi
+
+            if [ -z "$interface" ]; then
+                echo "Error: arp requires --interface"
                 return 1
             fi
             ;;
@@ -185,7 +209,8 @@ checkPythonDependency() {
 arpPoison() {
     local victimIP="$1"
     local taintIP="$2"
-    local localMAC=$(cat "/sys/class/net/eth0/address")
+    local interface="$3"
+    local localMAC=$(cat "/sys/class/net/${interface}/address")
     if [ -z "$localMAC" ]; then
         echo "Error: Could not retrieve local MAC address"
         return 1
@@ -205,7 +230,7 @@ arpPoison() {
 
     checkPythonDependency || exit 1
 
-    python3 ./scripts/arpPoison.py "$victimIP" "$victimMAC" "$localMAC" "$taintIP"
+    python3 scripts/arpPoison.py "$victimIP" "$victimMAC" "$localMAC" "$taintIP"
 }
 
 # Surprise surprise: creates python script through scapy to perform the dns spoofing
@@ -214,12 +239,13 @@ dnsSpoof() {
     local spoofIP="$2"
     local interface="$3"
     echo "DNS spoofing $targetDomain -> $spoofIP -> $interface"
-    python3 ./scripts/dnsSpoof.py "$targetDomain" "$spoofIP" "$interface"
+    python3 scripts/dnsSpoof.py "$targetDomain" "$spoofIP" "$interface"
 }
 
 main() {
     # Module variable
     local module=""
+    local interface=""
 
     # ARP poisoning variables
     local victimIP=""
@@ -228,7 +254,6 @@ main() {
     # DNS spoofing variables
     local targetDomain=""
     local spoofIP=""
-    local interface=""
 
     # SSL stripping variables (TODO)
 
@@ -279,8 +304,11 @@ main() {
             ;;
     esac
 
+    # Checks IP dependency before validating flags
+    checkDependency ip || exit 1
+
     # Validate remaining general flags
-    validateGeneralFlags "$@" || exit 1
+    validateFlags "$module" "$@" || exit 1
 
     # Display validated configuration
     echo "Selected module: $module"
@@ -289,9 +317,10 @@ main() {
     # Module execution
     case "$module" in
         arp)
-            validateModuleArguments "$module" "$victimIP" "$taintIP" || exit 1
+            validateModuleArguments "$module" "$victimIP" "$taintIP" "$interface" || exit 1
             echo "Victim IP: $victimIP"
             echo "Corrupted IP: $taintIP"
+            echo "Interface: $interface"
             if [ "$dryRun" = true ]; then
                 echo "[DRY RUN] Would ARP Poison the given IP as the corrupt IP"
                 return 0
@@ -299,11 +328,10 @@ main() {
 
             echo "Executing periodic ARP Poisoning..."
             
-            checkDependency ip || exit 1
             checkDependency python3 || exit 1
 
             while true; do    
-                arpPoison "$victimIP" "$taintIP"
+                arpPoison "$victimIP" "$taintIP" "$interface"
                 sleep 5
             done
             ;;
